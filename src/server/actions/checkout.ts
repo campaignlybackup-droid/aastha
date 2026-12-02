@@ -48,6 +48,7 @@ const startSchema = z.object({
   email: z.email().max(180).optional().or(z.literal("")),
   customerNote: z.string().max(500).optional(),
   isGiftWrapped: z.boolean().optional(),
+  isExpressDelivery: z.boolean().optional().default(false),
   paymentMethod: z.enum(["ONLINE", "PARTIAL_COD"]).optional().default("ONLINE"),
 });
 
@@ -105,6 +106,7 @@ export async function startCheckout(
     },
     customerNote: parsed.data.customerNote,
     isGiftWrapped: parsed.data.isGiftWrapped,
+    isExpressDelivery: parsed.data.isExpressDelivery,
     paymentMethod: parsed.data.paymentMethod,
   });
 

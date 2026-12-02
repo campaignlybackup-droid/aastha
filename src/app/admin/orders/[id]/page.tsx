@@ -77,6 +77,11 @@ export default async function AdminOrderDetailPage({
           <Badge variant={order.paymentStatus === "PAID" ? "success" : "neutral"} size="md">
             {paymentStatusLabel(order.paymentStatus)}
           </Badge>
+          {order.shippingPaise >= 10000 || order.internalNote?.includes("[EXPRESS_DELIVERY]") ? (
+            <Badge variant="warning" size="md">
+              ⚡ Express Delivery (3–4 days)
+            </Badge>
+          ) : null}
           {order.metaCapiSentAt ? (
             <Badge variant="outline" size="md">
               Meta Purchase reported

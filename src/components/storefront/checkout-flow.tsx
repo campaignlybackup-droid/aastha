@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import Script from "next/script";
-import { CheckCircle2, Gift, Lock, Package, Tag, Truck } from "lucide-react";
+import { CheckCircle2, Gift, Lock, Package, Tag, Truck, Zap } from "lucide-react";
 
 import {
   AddressBook,
@@ -50,6 +50,7 @@ export function CheckoutFlow({
   const [email, setEmail] = React.useState(customer.email ?? "");
   const [note, setNote] = React.useState("");
   const [isGiftWrapped, setIsGiftWrapped] = React.useState(false);
+  const [deliverySpeed, setDeliverySpeed] = React.useState<"STANDARD" | "EXPRESS">("STANDARD");
   const [error, setError] = React.useState<string | null>(null);
   const [status, setStatus] = React.useState<
     "idle" | "creating" | "paying" | "verifying"
@@ -94,8 +95,15 @@ export function CheckoutFlow({
   const [showCouponsModal, setShowCouponsModal] = React.useState(false);
 
   const GIFT_WRAP_PAISE = 4000; // ₹40
+  const EXPRESS_DELIVERY_PAISE = 10000; // ₹100
   const COD_FEE_PAISE = 20000; // ₹200
-  const baseOrderTotalPaise = cart.totals.totalPaise + (isGiftWrapped ? GIFT_WRAP_PAISE : 0);
+  const isExpressDelivery = deliverySpeed === "EXPRESS";
+  const expressDeliveryPaise = isExpressDelivery ? EXPRESS_DELIVERY_PAISE : 0;
+  const totalShippingPaise = cart.totals.shippingPaise + expressDeliveryPaise;
+  const baseOrderTotalPaise =
+    cart.totals.totalPaise +
+    (isGiftWrapped ? GIFT_WRAP_PAISE : 0) +
+    expressDeliveryPaise;
   const codFeePaise = paymentMethod === "PARTIAL_COD" ? COD_FEE_PAISE : 0;
   const finalTotalPaise = baseOrderTotalPaise + codFeePaise;
   const advancePaise = paymentMethod === "PARTIAL_COD" ? Math.round(finalTotalPaise * 0.60) : finalTotalPaise;
@@ -186,6 +194,7 @@ export function CheckoutFlow({
       email,
       customerNote: note,
       isGiftWrapped,
+      isExpressDelivery,
       paymentMethod,
     });
 
@@ -250,7 +259,7 @@ export function CheckoutFlow({
             orderNumber: verified.orderNumber,
             eventId: created.metaEventId,
             totalPaise: created.amountPaise,
-            shippingPaise: cart.totals.shippingPaise,
+            shippingPaise: totalShippingPaise,
             taxPaise: cart.totals.taxPaise,
             couponCode: cart.coupon?.code,
             items: analyticsItems,
@@ -291,8 +300,17 @@ export function CheckoutFlow({
                 Delivery address
               </h2>
               <span className="flex items-center gap-1.5 text-xs text-content-muted">
-                <Truck className="size-3.5 text-[var(--color-accent)]" />
-                Delivered within 14 days of order
+                {isExpressDelivery ? (
+                  <>
+                    <Zap className="size-3.5 text-amber-600" />
+                    Express delivery within 3–4 days
+                  </>
+                ) : (
+                  <>
+                    <Truck className="size-3.5 text-[var(--color-accent)]" />
+                    Delivered within 14 days of order
+                  </>
+                )}
               </span>
             </div>
             <AddressBook
@@ -301,6 +319,78 @@ export function CheckoutFlow({
               onSelect={setSelectedAddressId}
               compact
             />
+          </section>
+
+          {/* --- Delivery Speed ---------------------------------------------- */}
+          <section aria-labelledby="delivery-speed-heading">
+            <h2 id="delivery-speed-heading" className="mb-4 font-display text-2xl">
+              Delivery speed
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div
+                onClick={() => setDeliverySpeed("STANDARD")}
+                className={`cursor-pointer rounded-md border p-4 transition-all ${
+                  deliverySpeed === "STANDARD"
+                    ? "border-brand-800 bg-brand-50/40 shadow-sm"
+                    : "border-line bg-surface hover:border-line-strong"
+                }`}
+              >
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="deliverySpeed"
+                    value="STANDARD"
+                    checked={deliverySpeed === "STANDARD"}
+                    onChange={() => setDeliverySpeed("STANDARD")}
+                    className="mt-1 size-4 text-brand-800 focus:ring-brand-800"
+                  />
+                  <div className="flex-1 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-brand-950 flex items-center gap-1.5">
+                        <Truck className="size-3.5 text-brand-700 shrink-0" />
+                        Standard Delivery
+                      </span>
+                      <span className="text-xs font-semibold text-success-700">Free</span>
+                    </div>
+                    <p className="mt-1 text-xs text-content-muted">
+                      Delivered within 14 days of order.
+                    </p>
+                  </div>
+                </label>
+              </div>
+
+              <div
+                onClick={() => setDeliverySpeed("EXPRESS")}
+                className={`cursor-pointer rounded-md border p-4 transition-all ${
+                  deliverySpeed === "EXPRESS"
+                    ? "border-brand-800 bg-brand-50/40 shadow-sm"
+                    : "border-line bg-surface hover:border-line-strong"
+                }`}
+              >
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="deliverySpeed"
+                    value="EXPRESS"
+                    checked={deliverySpeed === "EXPRESS"}
+                    onChange={() => setDeliverySpeed("EXPRESS")}
+                    className="mt-1 size-4 text-brand-800 focus:ring-brand-800"
+                  />
+                  <div className="flex-1 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-brand-950 flex items-center gap-1.5">
+                        <Zap className="size-3.5 text-amber-600 shrink-0" />
+                        Express Delivery
+                      </span>
+                      <span className="text-xs font-semibold text-brand-800">+ ₹100</span>
+                    </div>
+                    <p className="mt-1 text-xs text-content-muted">
+                      Priority dispatch — delivered within <strong>3–4 days</strong>.
+                    </p>
+                  </div>
+                </label>
+              </div>
+            </div>
           </section>
 
           {/* --- Contact ---------------------------------------------------- */}
@@ -694,15 +784,26 @@ export function CheckoutFlow({
               ) : null}
 
               <div className="flex justify-between">
-                <dt className="text-content-muted">Shipping</dt>
+                <dt className="text-content-muted flex items-center gap-1">
+                  {isExpressDelivery ? (
+                    <>
+                      <Zap className="size-3.5 text-amber-600" />
+                      Express Delivery (3–4 days)
+                    </>
+                  ) : (
+                    "Shipping"
+                  )}
+                </dt>
                 <dd
                   className={
-                    cart.totals.shippingPaise === 0 ? "text-success-700 font-medium" : ""
+                    totalShippingPaise === 0
+                      ? "text-success-700 font-medium"
+                      : "font-medium text-brand-900"
                   }
                 >
-                  {cart.totals.shippingPaise === 0
+                  {totalShippingPaise === 0
                     ? "Free"
-                    : formatPrice(cart.totals.shippingPaise)}
+                    : `+ ${formatPrice(totalShippingPaise)}`}
                 </dd>
               </div>
 
@@ -773,8 +874,17 @@ export function CheckoutFlow({
             </p>
 
             <div className="flex items-center justify-center gap-1.5 pt-1 text-center text-xs text-content-muted">
-              <Truck className="size-3.5 text-[var(--color-accent)] shrink-0" aria-hidden="true" />
-              <span>Delivered within 14 days of order</span>
+              {isExpressDelivery ? (
+                <>
+                  <Zap className="size-3.5 text-amber-600 shrink-0" aria-hidden="true" />
+                  <span className="font-medium text-brand-900">Express delivery within 3–4 days</span>
+                </>
+              ) : (
+                <>
+                  <Truck className="size-3.5 text-[var(--color-accent)] shrink-0" aria-hidden="true" />
+                  <span>Delivered within 14 days of order</span>
+                </>
+              )}
             </div>
 
             {needsScript && !scriptLoaded && status === "creating" ? (

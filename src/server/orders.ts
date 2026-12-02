@@ -64,6 +64,7 @@ export async function createPendingOrder({
   address,
   customerNote,
   isGiftWrapped,
+  isExpressDelivery = false,
   paymentMethod = "ONLINE",
 }: {
   userId: string;
@@ -82,6 +83,7 @@ export async function createPendingOrder({
   };
   customerNote?: string;
   isGiftWrapped?: boolean;
+  isExpressDelivery?: boolean;
   paymentMethod?: "ONLINE" | "PARTIAL_COD";
 }): Promise<CreateOrderResult> {
   if (!cart.id || cart.lines.length === 0) {
@@ -126,8 +128,9 @@ export async function createPendingOrder({
   }
 
   const giftWrapPaise = isGiftWrapped ? 4000 : 0;
+  const expressDeliveryPaise = isExpressDelivery ? 10000 : 0; // ₹100
   const subtotalPaise = cart.totals.subtotalPaise;
-  const shippingPaise = cart.totals.shippingPaise;
+  const shippingPaise = cart.totals.shippingPaise + expressDeliveryPaise;
   const baseTotalPaise = Math.max(0, subtotalPaise - discountPaise) + shippingPaise + giftWrapPaise;
 
   const isPartialCod = paymentMethod === "PARTIAL_COD";
@@ -137,13 +140,18 @@ export async function createPendingOrder({
   const dueOnDeliveryPaise = isPartialCod ? totalPaise - payableNowPaise : 0;
   const taxPaise = cart.totals.taxPaise;
 
-  const partialCodNote = isPartialCod
-    ? `[PARTIAL_COD] COD Fee: ₹200 | Total Order Value: ₹${(totalPaise / 100).toLocaleString("en-IN")} | Advance Paid Online (60%): ₹${(payableNowPaise / 100).toLocaleString("en-IN")} | Due on Delivery (40%): ₹${(dueOnDeliveryPaise / 100).toLocaleString("en-IN")}`
-    : null;
+  const internalNotes = [
+    isExpressDelivery ? "[EXPRESS_DELIVERY] Delivered within 3-4 days (+₹100)" : null,
+    isPartialCod
+      ? `[PARTIAL_COD] COD Fee: ₹200 | Total Order Value: ₹${(totalPaise / 100).toLocaleString("en-IN")} | Advance Paid Online (60%): ₹${(payableNowPaise / 100).toLocaleString("en-IN")} | Due on Delivery (40%): ₹${(dueOnDeliveryPaise / 100).toLocaleString("en-IN")}`
+      : null,
+  ].filter(Boolean);
+  const partialCodNote = internalNotes.length > 0 ? internalNotes.join("\n") : null;
 
   const noteWithGift = [
     customerNote?.trim(),
     isGiftWrapped ? "[Gift Wrapped (+₹40)]" : null,
+    isExpressDelivery ? "[Express Delivery 3-4 Days (+₹100)]" : null,
   ].filter(Boolean).join(" · ");
 
   const orderNumber = await generateOrderNumber();

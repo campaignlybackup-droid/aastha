@@ -10,7 +10,7 @@ import {
   paymentStatusLabel,
 } from "@/components/storefront/order-summary";
 import { Button } from "@/components/ui/button";
-import { Alert } from "@/components/ui/primitives";
+import { Alert, Badge } from "@/components/ui/primitives";
 import { db } from "@/lib/db";
 import { publicEnv } from "@/lib/env";
 import { buildWhatsAppLink } from "@/lib/whatsapp/link";
@@ -72,6 +72,12 @@ export default async function OrderPage({
   const awaitingConfirmation = !isConfirmed && query.pending === "1";
 
   const isPartialCod = Boolean(order.internalNote?.includes("[PARTIAL_COD]"));
+  const isExpressDelivery =
+    order.shippingPaise >= 10000 ||
+    Boolean(order.internalNote?.includes("[EXPRESS_DELIVERY]"));
+  const deliveryWindowText = isExpressDelivery
+    ? "within 3–4 days (Express Delivery)"
+    : "within 14 days of order";
   const advancePaise = isPartialCod ? Math.round(order.totalPaise * 0.60) : order.totalPaise;
   const balanceOnDeliveryPaise = isPartialCod ? order.totalPaise - advancePaise : 0;
 
@@ -135,7 +141,7 @@ export default async function OrderPage({
               Order packed &amp; ready for dispatch
             </h1>
             <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-content-muted">
-              Your order has been handcrafted, certified, and securely packed. It will be handed over to our delivery partner shortly and delivered within 14 days of your order.
+              Your order has been handcrafted, certified, and securely packed. It will be handed over to our delivery partner shortly and delivered {deliveryWindowText}.
             </p>
           </>
         ) : isConfirmed ? (
@@ -151,7 +157,7 @@ export default async function OrderPage({
             </h1>
             <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-content-muted">
               Thank you, {order.shipName.split(" ")[0]}. We&rsquo;ve received your order and payment.
-              {" "}Your order will be delivered within 14 days of order.
+              {" "}Your order will be delivered {deliveryWindowText}.
             </p>
           </>
         ) : (
@@ -189,12 +195,17 @@ export default async function OrderPage({
         />
         <Fact
           label="Delivery"
-          value="Within 14 days of order"
+          value={isExpressDelivery ? "Within 3–4 days (Express)" : "Within 14 days of order"}
         />
       </div>
 
       <div className="mb-8 flex flex-wrap items-center gap-3">
         <OrderStatusBadge status={order.status} />
+        {isExpressDelivery ? (
+          <Badge variant="accent" size="md">
+            Express Delivery (3–4 days)
+          </Badge>
+        ) : null}
         {order.status === "PENDING" && !awaitingConfirmation && !isConfirmed ? (
           <Button asChild size="sm" variant="outline">
             <Link href="/cart">Complete payment</Link>
@@ -207,6 +218,7 @@ export default async function OrderPage({
         <TrackingCard
           trackingNumber={order.trackingNumber}
           shippedAt={order.shippedAt}
+          isExpressDelivery={isExpressDelivery}
         />
       ) : null}
 
@@ -301,9 +313,11 @@ function Fact({
 function TrackingCard({
   trackingNumber,
   shippedAt,
+  isExpressDelivery,
 }: {
   trackingNumber: string;
   shippedAt: Date | null;
+  isExpressDelivery?: boolean;
 }) {
   return (
     <div className="mb-8 overflow-hidden rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">
@@ -332,7 +346,8 @@ function TrackingCard({
         {/* Instructions */}
         <p className="text-sm text-blue-800 leading-relaxed">
           Use the tracking number above on the India Post website to see real-time
-          delivery updates. Your parcel will be delivered within 14 days of your order date.
+          delivery updates. Your parcel will be delivered{" "}
+          {isExpressDelivery ? "within 3–4 days (Express Delivery)" : "within 14 days of your order date"}.
         </p>
 
         {/* CTA */}

@@ -79,6 +79,9 @@ export type OrderDetail = {
 /** Line items + totals + delivery address. Shared by the order page and admin. */
 export function OrderSummary({ order }: { order: OrderDetail }) {
   const isPartialCod = Boolean(order.internalNote?.includes("[PARTIAL_COD]"));
+  const isExpressDelivery =
+    order.shippingPaise >= 10000 ||
+    Boolean(order.internalNote?.includes("[EXPRESS_DELIVERY]"));
   const advancePaise = isPartialCod ? Math.round(order.totalPaise * 0.60) : order.totalPaise;
   const balanceOnDeliveryPaise = isPartialCod ? order.totalPaise - advancePaise : 0;
 
@@ -170,7 +173,9 @@ export function OrderSummary({ order }: { order: OrderDetail }) {
           ) : null}
 
           <div className="flex justify-between">
-            <dt className="text-content-muted">Shipping</dt>
+            <dt className="text-content-muted">
+              {isExpressDelivery ? "Express Delivery" : "Shipping"}
+            </dt>
             <dd>
               {order.shippingPaise === 0
                 ? "Free"
@@ -180,7 +185,9 @@ export function OrderSummary({ order }: { order: OrderDetail }) {
 
           <div className="flex justify-between text-xs text-content-muted">
             <dt>Estimated Delivery</dt>
-            <dd className="font-medium text-brand-900">Within 14 days of order</dd>
+            <dd className="font-medium text-brand-900">
+              {isExpressDelivery ? "Within 3–4 days (Express)" : "Within 14 days of order"}
+            </dd>
           </div>
 
           {isPartialCod ? (

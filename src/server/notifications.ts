@@ -104,8 +104,15 @@ async function sendAdminWhatsApp(order: OrderWithRelations) {
     order.shipPincode
   ].filter(Boolean).join(", ");
 
+  const isExpressDelivery =
+    order.shippingPaise >= 10000 ||
+    Boolean(order.internalNote?.includes("[EXPRESS_DELIVERY]"));
+  const deliveryNote = isExpressDelivery
+    ? "EXPRESS DELIVERY 3-4 days"
+    : "Delivery within 14 days";
+
   const customerInfo = `${order.shipName || order.user.name || "Customer"} (${order.shipMobile || order.user.mobile || "N/A"})`;
-  const orderDetails = `${skus} for ${formatPrice(order.totalPaise)} (Delivery within 14 days)`;
+  const orderDetails = `${skus} for ${formatPrice(order.totalPaise)} (${deliveryNote})`;
 
   const result = await whatsappDriver().sendTemplate(adminMobile, {
     name: WHATSAPP_TEMPLATES.paymentReceived,
@@ -212,6 +219,13 @@ async function sendOrderEmail(order: OrderWithRelations) {
 
   const orderUrl = `${publicEnv.siteUrl}/account/orders/${order.id}`;
 
+  const isExpressDelivery =
+    order.shippingPaise >= 10000 ||
+    Boolean(order.internalNote?.includes("[EXPRESS_DELIVERY]"));
+  const deliveryEstimate = isExpressDelivery
+    ? "Within 3–4 days (Express Delivery)"
+    : "Within 14 days of order";
+
   const text = [
     `Thank you for your order, ${order.shipName.split(" ")[0]}.`,
     ``,
@@ -223,11 +237,11 @@ async function sendOrderEmail(order: OrderWithRelations) {
     order.discountPaise > 0
       ? `Discount:            − ${formatPrice(order.discountPaise)}`
       : null,
-    `Shipping:            ${order.shippingPaise === 0 ? "Free" : formatPrice(order.shippingPaise)}`,
+    `Shipping:            ${order.shippingPaise === 0 ? "Free" : isExpressDelivery ? `${formatPrice(order.shippingPaise)} (Express)` : formatPrice(order.shippingPaise)}`,
     `Total:               ${formatPrice(order.totalPaise)}`,
     `(includes ${formatPrice(order.taxPaise)} GST)`,
     ``,
-    `Estimated Delivery:  Within 14 days of order`,
+    `Estimated Delivery:  ${deliveryEstimate}`,
     ``,
     `Delivering to:`,
     `  ${order.shipName}`,
@@ -250,7 +264,7 @@ async function sendOrderEmail(order: OrderWithRelations) {
         Order <strong>${order.orderNumber}</strong> is confirmed.
       </p>
       <div style="margin:16px 0;padding:12px 16px;background-color:#faf7f2;border:1px solid #e8e3db;border-radius:6px;font-size:13px;color:#244b47;line-height:1.5">
-        <strong>Estimated Delivery:</strong> Your order will be delivered within 14 days of order.
+        <strong>Estimated Delivery:</strong> ${deliveryEstimate}.
       </div>
       <table style="width:100%;border-collapse:collapse;margin:24px 0;font-size:14px">
         ${order.items
@@ -274,7 +288,7 @@ async function sendOrderEmail(order: OrderWithRelations) {
         <tr>
           <td style="padding:10px 0;border-bottom:1px solid #e8e3db;color:#625b50">Delivery Timeline</td>
           <td style="padding:10px 0;border-bottom:1px solid #e8e3db;text-align:right;font-weight:600;color:#244b47">
-            Within 14 days of order
+            ${deliveryEstimate}
           </td>
         </tr>
         <tr>
