@@ -30,8 +30,8 @@ const SCANNER_PATH_RE =
   /(\.env|\.git|wp-login|wp-admin|wp-content|xmlrpc\.php|phpmyadmin|cgi-bin|\.php$|\.aspx?$|\.sql$|\.bak$)/i;
 
 const RATE_WINDOW_MS = 60_000;
-const PAGE_LIMIT_PER_MIN = 120;
-const API_LIMIT_PER_MIN = 60;
+const PAGE_LIMIT_PER_MIN = 600;
+const API_LIMIT_PER_MIN = 180;
 
 const ipBuckets = new Map<string, { count: number; resetAt: number }>();
 
@@ -111,8 +111,11 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  // 5. Per-IP rate limiting
-  if (!isVerifiedBot) {
+  // 5. Per-IP rate limiting (skip Next.js prefetches and authenticated admin routes)
+  const isPrefetch =
+    request.headers.get("next-router-prefetch") === "1" ||
+    request.headers.get("purpose") === "prefetch";
+  if (!isVerifiedBot && !isPrefetch && !pathname.startsWith("/admin")) {
     const ip = getClientIp(request);
     const isApi = pathname.startsWith("/api/");
     if (isRateLimited(ip, isApi)) {
