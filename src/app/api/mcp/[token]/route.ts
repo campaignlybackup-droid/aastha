@@ -66,6 +66,26 @@ function isAuthorized(request: Request, urlToken: string): boolean {
   return false;
 }
 
+const CORS_HEADERS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers":
+    "Content-Type, Authorization, Mcp-Session-Id, Mcp-Protocol-Version",
+};
+
+function withCompatibleAccept(request: Request): Request {
+  const accept = request.headers.get("accept") ?? "";
+  if (
+    accept.includes("application/json") &&
+    accept.includes("text/event-stream")
+  ) {
+    return request;
+  }
+  const headers = new Headers(request.headers);
+  headers.set("accept", "application/json, text/event-stream");
+  return new Request(request, { headers });
+}
+
 export async function POST(
   request: Request,
   context: { params: Promise<{ token: string }> },
@@ -74,13 +94,16 @@ export async function POST(
   if (isRateLimited(ip)) {
     return Response.json(
       { error: "Too many requests. Limit is 60 requests per minute." },
-      { status: 429 },
+      { status: 429, headers: CORS_HEADERS },
     );
   }
 
   const { token } = await context.params;
   if (!isAuthorized(request, token)) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
+    return Response.json(
+      { error: "Unauthorized" },
+      { status: 401, headers: CORS_HEADERS },
+    );
   }
 
   const transport = new WebStandardStreamableHTTPServerTransport({
@@ -91,22 +114,30 @@ export async function POST(
 
   try {
     await server.connect(transport);
-    return await transport.handleRequest(request);
+    const res = await transport.handleRequest(withCompatibleAccept(request));
+    for (const [k, v] of Object.entries(CORS_HEADERS)) {
+      res.headers.set(k, v);
+    }
+    return res;
   } finally {
     await server.close().catch(() => {});
   }
 }
 
+export async function OPTIONS() {
+  return new Response(null, { status: 204, headers: CORS_HEADERS });
+}
+
 export async function GET() {
   return Response.json(
     { error: "Method Not Allowed. This MCP endpoint operates in stateless POST mode." },
-    { status: 405, headers: { Allow: "POST" } },
+    { status: 405, headers: { ...CORS_HEADERS, Allow: "POST, OPTIONS" } },
   );
 }
 
 export async function DELETE() {
   return Response.json(
     { error: "Method Not Allowed. This MCP endpoint operates in stateless POST mode." },
-    { status: 405, headers: { Allow: "POST" } },
+    { status: 405, headers: { ...CORS_HEADERS, Allow: "POST, OPTIONS" } },
   );
 }
