@@ -7,25 +7,12 @@ import type { NextRequest } from "next/server";
  * Defends against:
  * 1. Cache-busting recursive query floods (%3F / oversized query strings).
  * 2. Automated vulnerability scanners (.env, .git, wp-login, .php, etc.).
- * 3. Traffic from high-abuse non-target countries (BR, BD, PK, TR, AR, etc.).
+ * 3. Strict India-only geo-blocking (blocks all countries except IN).
  * 4. Per-IP request flooding (rate limiting).
  *
  * Essential webhooks (/api/webhooks/*), cron, MCP, feeds, and verified
  * search/social crawlers are preserved so payments and SEO are never impacted.
  */
-
-const DEFAULT_BLOCKED_COUNTRIES = new Set([
-  "BR", // Brazil
-  "BD", // Bangladesh
-  "PK", // Pakistan
-  "TR", // Turkey
-  "AR", // Argentina
-  "RU", // Russia
-  "CN", // China
-  "NG", // Nigeria
-  "VN", // Vietnam
-  "ID", // Indonesia
-]);
 
 const EXEMPT_PREFIXES = [
   "/api/webhooks/",
@@ -66,17 +53,6 @@ function getCountryCode(request: NextRequest): string | null {
     request.headers.get("fly-client-ip-country");
   const code = raw?.trim().toUpperCase();
   return code && code !== "XX" && code !== "T1" ? code : null;
-}
-
-function getBlockedCountries(): Set<string> {
-  const custom = process.env.BLOCKED_COUNTRIES;
-  if (!custom) return DEFAULT_BLOCKED_COUNTRIES;
-  return new Set(
-    custom
-      .split(",")
-      .map((c) => c.trim().toUpperCase())
-      .filter(Boolean),
-  );
 }
 
 function isRateLimited(ip: string, isApi: boolean): boolean {
@@ -127,16 +103,11 @@ export function proxy(request: NextRequest) {
   const ua = request.headers.get("user-agent") || "";
   const isVerifiedBot = VERIFIED_BOT_UA.test(ua);
 
-  // 4. Geo-blocking (skip for verified search/social crawlers)
-  if (!isVerifiedBot) {
+  // 4. Geo-blocking: allow India (IN) only by default (skip for verified crawlers & exempt endpoints)
+  if (!isVerifiedBot && process.env.GEO_ALLOW_INDIA_ONLY !== "false") {
     const country = getCountryCode(request);
-    if (country) {
-      if (process.env.GEO_ALLOW_INDIA_ONLY === "true" && country !== "IN") {
-        return new NextResponse("Access restricted to India.", { status: 403 });
-      }
-      if (getBlockedCountries().has(country)) {
-        return new NextResponse("Access restricted.", { status: 403 });
-      }
+    if (country && country !== "IN") {
+      return new NextResponse("Access restricted to India.", { status: 403 });
     }
   }
 
