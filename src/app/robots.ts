@@ -31,6 +31,8 @@ export default function robots(): MetadataRoute.Robots {
           "/*?*occasion=",
           "/*?*stone=",
           "/*?*gender=",
+          "/*?*category=",
+          "/*?*stock=",
           "/*?*min=",
           "/*?*max=",
           "/search",
