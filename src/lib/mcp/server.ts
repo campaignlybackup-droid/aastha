@@ -5,10 +5,11 @@ import { registerRegistrationTools } from "@/lib/mcp/tools/registrations";
 import { registerOrderTools } from "@/lib/mcp/tools/orders";
 import { registerCatalogTools } from "@/lib/mcp/tools/catalog";
 import { registerTrackingTools } from "@/lib/mcp/tools/tracking";
+import { registerProductAuthoringTools } from "@/lib/mcp/tools/product-authoring";
 
 /**
  * Creates a fresh stateless MCP server instance with all 15 read-only
- * marketing & analytics tools registered.
+ * marketing & analytics tools plus Claude-owned product authoring tools.
  */
 export function createMcpServer(): McpServer {
   const server = new McpServer({
@@ -20,6 +21,7 @@ export function createMcpServer(): McpServer {
   registerOrderTools(server);
   registerCatalogTools(server);
   registerTrackingTools(server);
+  registerProductAuthoringTools(server);
 
   return server;
 }
